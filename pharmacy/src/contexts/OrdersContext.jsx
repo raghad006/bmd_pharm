@@ -1,0 +1,168 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { ordersService, clinicsService } from '../services/firebaseServices';
+
+const OrdersContext = createContext();
+
+export const useOrders = () => {
+  const context = useContext(OrdersContext);
+  if (!context) {
+    throw new Error('useOrders must be used within an OrdersProvider');
+  }
+  return context;
+};
+
+export const OrdersProvider = ({ children }) => {
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [unsubscribeOrders, setUnsubscribeOrders] = useState(null);
+
+  // Initialize orders data
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+
+    const unsubscribe = ordersService.subscribeToOrders((updatedOrders) => {
+      setOrders(updatedOrders);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // Create new order
+  const createOrder = async (orderData) => {
+    try {
+      setError(null);
+      const newId = await ordersService.create(orderData);
+
+      // If linked to a clinic, increment its order counts and update lastOrder
+      if (orderData.clinicId) {
+        const clinic = await clinicsService.getById(orderData.clinicId);
+        await clinicsService.update(orderData.clinicId, {
+          totalOrders: (clinic.totalOrders || 0) + 1,
+          monthlyOrders: (clinic.monthlyOrders || 0) + 1,
+          lastOrder: new Date().toISOString(),
+        });
+      }
+
+      return newId;
+    } catch (err) {
+      console.error('Error creating order:', err);
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  // Update order
+  const updateOrder = async (id, updateData) => {
+    try {
+      setError(null);
+      await ordersService.update(id, updateData);
+
+      // Update local state immediately
+      setOrders(prev =>
+        prev.map(order =>
+          order.id === id
+            ? { ...order, ...updateData, updatedAt: new Date() }
+            : order
+        )
+      );
+    } catch (err) {
+      console.error('Error updating order:', err);
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  // Delete order
+  const deleteOrder = async (id) => {
+    try {
+      setError(null);
+      await ordersService.delete(id);
+
+      // Remove from local state immediately
+      setOrders(prev => prev.filter(order => order.id !== id));
+    } catch (err) {
+      console.error('Error deleting order:', err);
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  // Get order by ID
+  const getOrderById = async (id) => {
+    try {
+      return await ordersService.getById(id);
+    } catch (err) {
+      console.error('Error getting order:', err);
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  // Get orders by status
+  const getOrdersByStatus = async (status) => {
+    try {
+      return await ordersService.getByStatus(status);
+    } catch (err) {
+      console.error('Error getting orders by status:', err);
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  // Process order (update status and deduct inventory)
+  const processOrder = async (orderId, inventoryContext) => {
+    try {
+      setError(null);
+
+      // Get order details
+      const order = await ordersService.getById(orderId);
+      if (!order) {
+        throw new Error('Order not found');
+      }
+
+      // Check stock availability for all items
+      for (const item of order.items) {
+        const available = inventoryContext.checkStock(item.medicineId, item.quantity);
+        if (!available) {
+          throw new Error(`Insufficient stock for ${item.name}`);
+        }
+      }
+
+      // Deduct stock for all items
+      for (const item of order.items) {
+        await inventoryContext.deductStock(item.medicineId, item.quantity);
+      }
+
+      // Update order status
+      await updateOrder(orderId, { status: 'Completed' });
+
+      return true;
+    } catch (err) {
+      console.error('Error processing order:', err);
+      setError(err.message);
+      throw err;
+    }
+  };
+
+  const value = {
+    orders,
+    loading,
+    error,
+    createOrder,
+    updateOrder,
+    deleteOrder,
+    getOrderById,
+    getOrdersByStatus,
+    processOrder,
+    clearError: () => setError(null)
+  };
+
+  return (
+    <OrdersContext.Provider value={value}>
+      {children}
+    </OrdersContext.Provider>
+  );
+};
