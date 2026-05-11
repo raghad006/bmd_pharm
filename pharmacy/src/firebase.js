@@ -5,13 +5,13 @@ import { getAnalytics } from "firebase/analytics";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyAeey59qsjDucPsEzf12MAH82gusH3_o-E",
-  authDomain: "pharmacy-ceb09.firebaseapp.com",
-  projectId: "pharmacy-ceb09",
-  storageBucket: "pharmacy-ceb09.firebasestorage.app",
-  messagingSenderId: "1071946866301",
-  appId: "1:1071946866301:web:2162885f008fc75fc71b14",
-  measurementId: "G-VTLZPB2K1S"
+  apiKey: "AIzaSyCdtYyhuuT0NbaiyjzeEwxJQzmC6yR50Zg",
+  authDomain: "pharmacy-system-e185c.firebaseapp.com",
+  projectId: "pharmacy-system-e185c",
+  storageBucket: "pharmacy-system-e185c.firebasestorage.app",
+  messagingSenderId: "453559889899",
+  appId: "1:453559889899:web:615017563cabf9954e33ae",
+  measurementId: "G-XKCLZNSY53"
 };
 
 // Initialize Firebase

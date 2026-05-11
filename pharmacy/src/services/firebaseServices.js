@@ -348,6 +348,65 @@ export const ordersService = {
   }
 };
 
+export const incomingPrescriptionService = {
+  subscribeToIncomingPrescriptions(callback) {
+    const incomingQuery = query(collection(db, 'incoming_prescriptions'), orderBy('createdAt', 'desc'));
+
+    const normalizeItem = (item) => {
+      const raw = item?.mapValue?.fields || item || {};
+      return {
+        name: raw?.medicine?.stringValue || raw?.medicine || raw?.name?.stringValue || raw?.name || 'Medication'
+      };
+    };
+
+    const parseDateValue = (value) => {
+      if (!value) return new Date();
+      if (value instanceof Date) return value;
+      if (value?.toDate) return value.toDate();
+      return new Date(value);
+    };
+
+    return onSnapshot(incomingQuery, (querySnapshot) => {
+      const incomingOrders = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        const createdAt = parseDateValue(data.createdAt);
+        const timestamp = parseDateValue(data.timestamp);
+        const dateObj = timestamp || createdAt;
+        const rawItems = Array.isArray(data.items) ? data.items : [];
+
+        const items = rawItems.map(normalizeItem);
+        const rawStatus = data.pharmacyStatus?.stringValue || data.pharmacyStatus || 'pending';
+        const status = rawStatus === 'pending' || rawStatus === 'received'
+          ? 'Pending'
+          : rawStatus === 'dispensed'
+          ? 'Completed'
+          : rawStatus === 'substitution_suggested'
+          ? 'Processing'
+          : rawStatus === 'rejected'
+          ? 'Cancelled'
+          : 'Pending';
+
+        return {
+          id: doc.id,
+          date: dateObj.toLocaleDateString(),
+          time: dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          patientName: data.patientName?.stringValue || data.patientReference?.stringValue || data.patientName || data.patientReference || 'Unknown',
+          items,
+          total: 0,
+          status,
+          paymentMethod: data.paymentMethod?.stringValue || data.payment?.stringValue || 'N/A',
+          pharmacist: data.dispensedBy?.stringValue || '',
+          createdAt: dateObj,
+          updatedAt: dateObj,
+          isIncomingPrescription: true
+        };
+      });
+
+      callback(incomingOrders);
+    });
+  }
+};
+
 // ==================== SUPPLIERS SERVICES ====================
 
 export const suppliersService = {
@@ -537,6 +596,34 @@ export const clinicsService = {
       }));
       callback(clinics);
     });
+  }
+};
+
+// ==================== BACKEND API SERVICES ====================
+
+const BACKEND_API_BASE = process.env.REACT_APP_BACKEND_API_BASE_URL || '';
+
+export const backendService = {
+  async sendPrescriptionToPharmacy(prescriptionId) {
+    const url = `${BACKEND_API_BASE}/api/prescriptions/${prescriptionId}/send-to-pharmacy/`;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Failed to send prescription to pharmacy');
+      }
+
+      return await response.json();
+    } catch (error) {
+      console.error('Error sending prescription to pharmacy:', error);
+      throw error;
+    }
   }
 };
 

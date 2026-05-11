@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { ordersService, clinicsService } from '../services/firebaseServices';
+import { ordersService, clinicsService, incomingPrescriptionService } from '../services/firebaseServices';
 
 const OrdersContext = createContext();
 
@@ -13,22 +13,49 @@ export const useOrders = () => {
 
 export const OrdersProvider = ({ children }) => {
   const [orders, setOrders] = useState([]);
+  const [backendOrders, setBackendOrders] = useState([]);
+  const [incomingOrders, setIncomingOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [unsubscribeOrders, setUnsubscribeOrders] = useState(null);
 
-  // Initialize orders data
+  const getTimestampMs = (value) => {
+    if (!value) return 0;
+    if (value instanceof Date) return value.getTime();
+    if (value?.toDate) {
+      const date = value.toDate();
+      return date instanceof Date ? date.getTime() : new Date(date).getTime();
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+  };
+
+  // Initialize orders data and incoming prescriptions
   useEffect(() => {
     setLoading(true);
     setError(null);
 
-    const unsubscribe = ordersService.subscribeToOrders((updatedOrders) => {
-      setOrders(updatedOrders);
+    const unsubscribeOrders = ordersService.subscribeToOrders((updatedOrders) => {
+      setBackendOrders(updatedOrders);
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    const unsubscribeIncoming = incomingPrescriptionService.subscribeToIncomingPrescriptions((updatedIncoming) => {
+      setIncomingOrders(updatedIncoming);
+      setLoading(false);
+    });
+
+    return () => {
+      unsubscribeOrders();
+      unsubscribeIncoming();
+    };
   }, []);
+
+  useEffect(() => {
+    const mergedOrders = [...backendOrders, ...incomingOrders].sort(
+      (a, b) => getTimestampMs(b.createdAt) - getTimestampMs(a.createdAt)
+    );
+    setOrders(mergedOrders);
+  }, [backendOrders, incomingOrders]);
 
   // Create new order
   const createOrder = async (orderData) => {

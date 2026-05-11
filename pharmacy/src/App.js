@@ -17,6 +17,7 @@ import ConnectClinic from './pages/ConnectClinic';
 import ConnectSupplier from './pages/ConnectSupplier';
 import Suppliers from './pages/Suppliers';
 import ConnectedClinics from './pages/ConnectedClinics';
+import PharmacistView from './pages/PharmacistView';
 
 function App() {
   return (
@@ -43,6 +44,7 @@ function App() {
                       <Route path="/orders/:id" element={<OrderDetails />} />
                       <Route path="/suppliers" element={<Suppliers />} />
                       <Route path="/suppliers/connect" element={<ConnectSupplier />} />
+                      <Route path="/pharmacist" element={<PharmacistView />} />
                     </Routes>
                   </div>
                 </main>

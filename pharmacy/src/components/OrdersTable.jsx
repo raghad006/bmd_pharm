@@ -54,7 +54,7 @@ function OrdersTable({ orders, onProcessOrder }) {
               <td className="p-3 text-gray-600">{order.patientName || order.pharmacist}</td>
               <td className="p-3">
                 <div className="flex gap-2">
-                  {order.status !== 'Completed' && order.status !== 'Cancelled' && (
+                  {order.status !== 'Completed' && order.status !== 'Cancelled' && !order.isIncomingPrescription && (
                     <button
                       onClick={() => onProcessOrder && onProcessOrder(order.id)}
                       className="text-green-500 hover:text-green-700"
@@ -63,9 +63,15 @@ function OrdersTable({ orders, onProcessOrder }) {
                       Process
                     </button>
                   )}
-                  <Link to={`/orders/${order.id}`}>
-                    <button className="text-blue-500">View</button>
-                  </Link>
+                  {order.isIncomingPrescription ? (
+                    <button className="text-gray-400 cursor-not-allowed" title="Incoming prescription">
+                      Incoming
+                    </button>
+                  ) : (
+                    <Link to={`/orders/${order.id}`}>
+                      <button className="text-blue-500">View</button>
+                    </Link>
+                  )}
                   <button className="text-gray-400 hover:text-green-500">
                     <Printer size={16} />
                   </button>

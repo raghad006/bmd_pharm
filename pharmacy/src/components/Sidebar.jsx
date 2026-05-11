@@ -10,13 +10,15 @@ import {
   PlusCircle,
   Pill,
   Settings,
-    Building2
+    Building2,
+    ClipboardList
 } from 'lucide-react';
 
 const Sidebar = () => {
   const navItems = [
     { path: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-      { path: '/clinics', icon: Building2, label: 'Clinics' }, // New!
+    { path: '/clinics', icon: Building2, label: 'Clinics' },
+    { path: '/pharmacist', icon: ClipboardList, label: 'Pharmacist View' },
     { path: '/inventory', icon: Package, label: 'Inventory' },
     { path: '/orders', icon: ShoppingCart, label: 'Orders' },
     { path: '/suppliers', icon: Truck, label: 'Suppliers' },
